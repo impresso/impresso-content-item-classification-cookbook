@@ -40,6 +40,7 @@ class ClassifierConfig:
     precision: Optional[int]
     batch_size: int
     model_id: Optional[str]
+    revision: Optional[str]
 
 
 def parse_arguments(args: Optional[List[str]] = None) -> argparse.Namespace:
@@ -138,7 +139,13 @@ def parse_arguments(args: Optional[List[str]] = None) -> argparse.Namespace:
         "--model-id",
         dest="model_id",
         default=None,
-        help="HuggingFace model identifier with optional version (e.g., impresso-project/model:v2.0)",
+        help="HuggingFace model identifier, optionally with :version (e.g., model-name:v2.0)",
+    )
+    parser.add_argument(
+        "--model-revision",
+        dest="model_revision",
+        default=None,
+        help="HuggingFace model revision/tag (e.g., v2.0). Overrides version in --model-id",
     )
 
     options = parser.parse_args(args)
@@ -247,6 +254,7 @@ class ContentItemClassificationProcessor:
         log_level: str = "INFO",
         log_file: Optional[str] = None,
         model_id: Optional[str] = None,
+        model_revision: Optional[str] = None,
     ) -> None:
         """
         Initialize the content item classification processor.
@@ -265,7 +273,8 @@ class ContentItemClassificationProcessor:
             progress_every: Progress log cadence for classified records
             log_level: Logging level
             log_file: Optional log destination
-            model_id: HuggingFace model identifier with optional version
+            model_id: HuggingFace model identifier, optionally with :revision suffix
+            model_revision: HuggingFace model revision/tag (overrides :revision in model_id)
         """
         self.input_file = input_file
         self.output_file = output_file
@@ -277,11 +286,20 @@ class ContentItemClassificationProcessor:
         self.progress_every = progress_every
         self.log_level = log_level
         self.log_file = log_file
+        
+        # Parse model_id and revision
+        # If model_id contains :revision, extract it; model_revision parameter overrides
+        parsed_model_id = model_id
+        parsed_revision = model_revision
+        if model_id and ":" in model_id and not model_revision:
+            parsed_model_id, parsed_revision = model_id.rsplit(":", 1)
+        
         self.classifier_config = ClassifierConfig(
             diagnostics=pipeline_diagnostics,
             precision=pipeline_precision,
             batch_size=classifier_batch_size,
-            model_id=model_id,
+            model_id=parsed_model_id,
+            revision=parsed_revision,
         )
         self.pipeline: Optional[Any] = None
         self.next_progress_log = progress_every
@@ -488,6 +506,9 @@ class ContentItemClassificationProcessor:
         if self.classifier_config.model_id:
             kwargs["model_name"] = self.classifier_config.model_id
             log.info("Using model: %s", self.classifier_config.model_id)
+        if self.classifier_config.revision:
+            kwargs["revision"] = self.classifier_config.revision
+            log.info("Using revision: %s", self.classifier_config.revision)
 
         return AdClassifierPipeline(**kwargs)
 
@@ -530,6 +551,7 @@ def main(args: Optional[List[str]] = None) -> None:
         log_level=options.log_level,
         log_file=options.log_file,
         model_id=options.model_id,
+        model_revision=options.model_revision,
     )
 
     log.info("%s", options)
