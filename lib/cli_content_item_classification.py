@@ -486,7 +486,7 @@ class ContentItemClassificationProcessor:
 
         kwargs = {"diagnostics": self.classifier_config.diagnostics}
         if self.classifier_config.model_id:
-            kwargs["model_id"] = self.classifier_config.model_id
+            kwargs["model_name"] = self.classifier_config.model_id
             log.info("Using model: %s", self.classifier_config.model_id)
 
         return AdClassifierPipeline(**kwargs)
