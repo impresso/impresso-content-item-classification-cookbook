@@ -39,6 +39,7 @@ class ClassifierConfig:
     diagnostics: bool
     precision: Optional[int]
     batch_size: int
+    model_id: Optional[str]
 
 
 def parse_arguments(args: Optional[List[str]] = None) -> argparse.Namespace:
@@ -132,6 +133,12 @@ def parse_arguments(args: Optional[List[str]] = None) -> argparse.Namespace:
         type=int,
         default=500,
         help="Log progress every N classified records (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--model-id",
+        dest="model_id",
+        default=None,
+        help="HuggingFace model identifier with optional version (e.g., impresso-project/model:v2.0)",
     )
 
     options = parser.parse_args(args)
@@ -239,6 +246,7 @@ class ContentItemClassificationProcessor:
         progress_every: int = 500,
         log_level: str = "INFO",
         log_file: Optional[str] = None,
+        model_id: Optional[str] = None,
     ) -> None:
         """
         Initialize the content item classification processor.
@@ -257,6 +265,7 @@ class ContentItemClassificationProcessor:
             progress_every: Progress log cadence for classified records
             log_level: Logging level
             log_file: Optional log destination
+            model_id: HuggingFace model identifier with optional version
         """
         self.input_file = input_file
         self.output_file = output_file
@@ -272,6 +281,7 @@ class ContentItemClassificationProcessor:
             diagnostics=pipeline_diagnostics,
             precision=pipeline_precision,
             batch_size=classifier_batch_size,
+            model_id=model_id,
         )
         self.pipeline: Optional[Any] = None
         self.next_progress_log = progress_every
@@ -474,7 +484,12 @@ class ContentItemClassificationProcessor:
                 "Install with: pip install 'impresso-pipelines[adclassifier]'"
             ) from exc
 
-        return AdClassifierPipeline(diagnostics=self.classifier_config.diagnostics)
+        kwargs = {"diagnostics": self.classifier_config.diagnostics}
+        if self.classifier_config.model_id:
+            kwargs["model_id"] = self.classifier_config.model_id
+            log.info("Using model: %s", self.classifier_config.model_id)
+
+        return AdClassifierPipeline(**kwargs)
 
     def log_progress(self, stats: Dict[str, int]) -> None:
         """Emit progress logs when the classified count crosses the next threshold."""
@@ -514,6 +529,7 @@ def main(args: Optional[List[str]] = None) -> None:
         progress_every=options.progress_every,
         log_level=options.log_level,
         log_file=options.log_file,
+        model_id=options.model_id,
     )
 
     log.info("%s", options)
