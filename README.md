@@ -38,18 +38,29 @@ The current default run ID is derived from:
 
 ## Setup
 
+### Recommended Setup (`uv`)
+
 GNU Make 4 or newer is required. On macOS, that usually means using Homebrew
 `gmake` instead of the system `make`.
+
+`uv` is the recommended environment manager (faster and more reliable than `pipenv`,
+with `requirements.txt` as the single source of truth):
 
 ```bash
 git clone --recursive <repo-url>
 cd impresso-content-item-classification-cookbook
 cp dotenv.sample .env
-pipenv install
-gmake setup
+gmake setup-venv-uv      # creates .venv (Python 3.11) and installs requirements.txt
+source .venv/bin/activate
 ```
 
-If you do not use `pipenv`, install from `requirements.txt` instead.
+To make `.venv` match `requirements.txt` exactly (removing extra packages):
+
+```bash
+gmake sync-venv-uv
+```
+
+*(Legacy `pipenv install` is still supported but deprecated in favor of `uv` + `requirements.txt`.)*
 
 ## Usage
 
@@ -80,6 +91,30 @@ gmake \
 The build first syncs rebuilt input data, then runs
 `lib/cli_content_item_classification.py`, and finally uploads the output and log
 back to S3.
+
+### Obituary / Death-Notice Classification (`floret`)
+
+`configs/config-content-item-classification-obituary_v1-3-0.mk` runs the lightweight
+55 MiB `floret` obituary classifier (`impresso-project/death-notices-floret`, pinned by
+HF commit SHA) alongside (or independently of) the ad classifier:
+
+```bash
+# Obituary classification only (fast CPU run):
+gmake \
+  CFG=configs/config-content-item-classification-obituary_v1-3-0.mk \
+  SKIP_AD_CLASSIFIER=1 \
+  NEWSPAPER=LeTemps/JDG \
+  newspaper
+
+# Full collection in parallel:
+gmake \
+  CFG=configs/config-content-item-classification-obituary_v1-3-0.mk \
+  SKIP_AD_CLASSIFIER=1 \
+  COLLECTION_JOBS=8 \
+  collection
+```
+
+Each `.log.gz` file records per-file classification distribution stats (`ad=...`, `ob=...`).
 
 ## Configuration
 
