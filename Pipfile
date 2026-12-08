@@ -19,7 +19,8 @@ smart-open = {extras = ["s3","http"], version = "==6.4"}  # Unified file I/O for
 boto3 = "==1.35.95"  # AWS SDK for Python
 
 # Impresso internal pipelines
-impresso-pipelines = {extras = ["adclassifier"], version = "*"}  # Ad classifier pipeline
+impresso-pipelines = {extras = ["adclassifier"], version = "0.6.0.5"}  # Ad classifier pipeline
+floret = "*"  # Lightweight subword text classifier (obituary / death notices)
 
 # Data validation
 check-jsonschema = "*"  # JSON schema validation

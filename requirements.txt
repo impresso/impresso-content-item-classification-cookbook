@@ -50,3 +50,4 @@ transformers==4.49.0; python_full_version >= '3.9.0'
 typing-extensions==4.15.0; python_version >= '3.9'
 urllib3==2.7.0; python_version >= '3.10'
 virtualenv==21.4.2; python_version >= '3.8'
+floret

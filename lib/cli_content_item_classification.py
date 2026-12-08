@@ -150,32 +150,33 @@ def parse_arguments(args: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--skip-ad-classifier",
         action="store_true",
-        help="Skip running the ad classifier (useful when running obituary classification only)",
+        default=os.environ.get("SKIP_AD_CLASSIFIER", "").lower() in {"1", "true", "yes"},
+        help="Skip running the ad classifier (env: SKIP_AD_CLASSIFIER)",
     )
     parser.add_argument(
         "--obituary-model-path",
-        default=None,
-        help="Local path to floret obituary classifier .bin model",
+        default=os.environ.get("OBITUARY_MODEL_PATH") or None,
+        help="Local path to floret obituary classifier .bin model (env: OBITUARY_MODEL_PATH)",
     )
     parser.add_argument(
         "--obituary-model-id",
-        default=None,
-        help="HuggingFace repo ID for floret obituary classifier (e.g., impresso-project/death-notices-floret)",
+        default=os.environ.get("OBITUARY_MODEL_ID") or None,
+        help="HuggingFace repo ID for floret obituary classifier (env: OBITUARY_MODEL_ID)",
     )
     parser.add_argument(
         "--obituary-model-revision",
-        default=None,
-        help="HuggingFace revision/SHA for floret obituary classifier",
+        default=os.environ.get("OBITUARY_MODEL_REVISION") or None,
+        help="HuggingFace revision/SHA for floret obituary classifier (env: OBITUARY_MODEL_REVISION)",
     )
     parser.add_argument(
         "--obituary-field",
-        default="obituary_classification",
+        default=os.environ.get("OBITUARY_FIELD") or "obituary_classification",
         help="Output field name for obituary classification (default: %(default)s)",
     )
     parser.add_argument(
         "--obituary-threshold",
         type=float,
-        default=0.5,
+        default=float(os.environ.get("OBITUARY_THRESHOLD") or 0.5),
         help="Probability threshold for obituary classification (default: %(default)s)",
     )
 

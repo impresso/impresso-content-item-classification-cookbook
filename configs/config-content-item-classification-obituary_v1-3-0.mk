@@ -1,7 +1,10 @@
 # Configuration for Content Item Classification with Floret Obituary Classifier
 # Runs in parallel over 122-rebuilt-final via GNU Make + GNU Parallel.
 #
-# Usage:
+# Usage (server deployment):
+#   git clone --recursive -b feature/obituary-classification <repo-url>
+#   cp dotenv.sample .env   # add S3 credentials
+#   pipenv install          # or: pip install -r requirements.txt
 #   gmake CFG=configs/config-content-item-classification-obituary_v1-3-0.mk NEWSPAPER=LeTemps/JDG newspaper
 #   gmake CFG=configs/config-content-item-classification-obituary_v1-3-0.mk COLLECTION_JOBS=8 collection
 
@@ -10,14 +13,10 @@ S3_PREFIX_NEWSPAPERS_TO_PROCESS_BUCKET ?= 122-rebuilt-final
 S3_BUCKET_content_item_classification ?= 141-processed-data-staging
 RUN_VERSION_content_item_classification ?= v1-3-0
 
-# Obituary floret model (use either local path during staging or pinned HF repo/revision)
-OBITUARY_MODEL_PATH ?=
-OBITUARY_MODEL_ID ?= impresso-project/death-notices-floret
-OBITUARY_MODEL_REVISION ?= main
-OBITUARY_THRESHOLD ?= 0.5
-OBITUARY_FIELD ?= obituary_classification
-
-CLI_EXTRA_ARGS_content_item_classification ?= \
-  $(if $(OBITUARY_MODEL_PATH),--obituary-model-path $(OBITUARY_MODEL_PATH),--obituary-model-id $(OBITUARY_MODEL_ID) --obituary-model-revision $(OBITUARY_MODEL_REVISION)) \
-  --obituary-threshold $(OBITUARY_THRESHOLD) \
-  --obituary-field $(OBITUARY_FIELD)
+# Obituary floret model (exported to lib/cli_content_item_classification.py via env)
+export OBITUARY_MODEL_PATH ?=
+export OBITUARY_MODEL_ID ?= impresso-project/death-notices-floret
+export OBITUARY_MODEL_REVISION ?= main
+export OBITUARY_THRESHOLD ?= 0.5
+export OBITUARY_FIELD ?= obituary_classification
+export SKIP_AD_CLASSIFIER ?= 0
