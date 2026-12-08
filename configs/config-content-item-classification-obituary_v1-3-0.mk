@@ -5,8 +5,8 @@
 #   git clone --recursive -b feature/obituary-classification <repo-url>
 #   cp dotenv.sample .env   # add S3 credentials
 #   pipenv install          # or: pip install -r requirements.txt
-#   gmake CFG=configs/config-content-item-classification-obituary_v1-3-0.mk NEWSPAPER=LeTemps/JDG newspaper
-#   gmake CFG=configs/config-content-item-classification-obituary_v1-3-0.mk COLLECTION_JOBS=8 collection
+#   make CFG=configs/config-content-item-classification-obituary_v1-3-0.mk NEWSPAPER=LeTemps/JDG newspaper
+#   make CFG=configs/config-content-item-classification-obituary_v1-3-0.mk COLLECTION_JOBS=8 collection
 
 S3_BUCKET_REBUILT ?= 122-rebuilt-final
 S3_PREFIX_NEWSPAPERS_TO_PROCESS_BUCKET ?= 122-rebuilt-final

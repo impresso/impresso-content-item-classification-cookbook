@@ -41,7 +41,7 @@ The current default run ID is derived from:
 ### Recommended Setup (`uv`)
 
 GNU Make 4 or newer is required. On macOS, that usually means using Homebrew
-`gmake` instead of the system `make`.
+`make` instead of the system `make`.
 
 `uv` is the recommended environment manager (faster and more reliable than `pipenv`,
 with `requirements.txt` as the single source of truth):
@@ -50,14 +50,14 @@ with `requirements.txt` as the single source of truth):
 git clone --recursive <repo-url>
 cd impresso-content-item-classification-cookbook
 cp dotenv.sample .env
-gmake setup-venv-uv      # creates .venv (Python 3.11) and installs requirements.txt
+make setup-venv-uv      # creates .venv (Python 3.11) and installs requirements.txt
 source .venv/bin/activate
 ```
 
 To make `.venv` match `requirements.txt` exactly (removing extra packages):
 
 ```bash
-gmake sync-venv-uv
+make sync-venv-uv
 ```
 
 *(Legacy `pipenv install` is still supported but deprecated in favor of `uv` + `requirements.txt`.)*
@@ -67,13 +67,13 @@ gmake sync-venv-uv
 Show targets:
 
 ```bash
-gmake help
+make help
 ```
 
 Run one newspaper with the committed config:
 
 ```bash
-gmake \
+make \
   CFG=configs/config-content-item-classification-multilingual_v1-0-0.mk \
   NEWSPAPER=BNL/actionfem \
   newspaper
@@ -82,7 +82,7 @@ gmake \
 Run a collection:
 
 ```bash
-gmake \
+make \
   CFG=configs/config-content-item-classification-multilingual_v1-0-0.mk \
   COLLECTION_JOBS=4 \
   collection
@@ -100,14 +100,14 @@ HF commit SHA) alongside (or independently of) the ad classifier:
 
 ```bash
 # Obituary classification only (fast CPU run):
-gmake \
+make \
   CFG=configs/config-content-item-classification-obituary_v1-3-0.mk \
   SKIP_AD_CLASSIFIER=1 \
   NEWSPAPER=LeTemps/JDG \
   newspaper
 
 # Full collection in parallel:
-gmake \
+make \
   CFG=configs/config-content-item-classification-obituary_v1-3-0.mk \
   SKIP_AD_CLASSIFIER=1 \
   COLLECTION_JOBS=8 \
