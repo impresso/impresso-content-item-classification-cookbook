@@ -360,6 +360,10 @@ class ContentItemClassificationProcessor:
             "passthrough_non_articles": 0,
             "skipped_missing_id": 0,
             "skipped_missing_text": 0,
+            "ad_count": 0,
+            "non_ad_count": 0,
+            "ob_count": 0,
+            "non_ob_count": 0,
         }
         pending: List[Tuple[str, str, str]] = []
 
@@ -407,10 +411,24 @@ class ContentItemClassificationProcessor:
             log.error("Error processing file: %s", exc, exc_info=True)
             sys.exit(1)
 
+        dist_parts: List[str] = []
+        n_cls = stats["classified_records"]
+        if not self.skip_ad_classifier:
+            ad_pct = (100.0 * stats["ad_count"] / n_cls) if n_cls else 0.0
+            dist_parts.append(
+                f"ad={stats['ad_count']} ({ad_pct:.2f}%) non_ad={stats['non_ad_count']}"
+            )
+        if self.obituary_model_path or self.obituary_model_id:
+            ob_pct = (100.0 * stats["ob_count"] / n_cls) if n_cls else 0.0
+            dist_parts.append(
+                f"ob={stats['ob_count']} ({ob_pct:.2f}%) non_ob={stats['non_ob_count']}"
+            )
+        dist_str = (" " + " ".join(dist_parts)) if dist_parts else ""
+
         log.info(
             (
                 "Done. total_lines=%d classified=%d passthrough_non_articles=%d "
-                "skipped_missing_id=%d skipped_missing_text=%d invalid_json=%d"
+                "skipped_missing_id=%d skipped_missing_text=%d invalid_json=%d%s"
             ),
             stats["total_lines"],
             stats["classified_records"],
@@ -418,6 +436,7 @@ class ContentItemClassificationProcessor:
             stats["skipped_missing_id"],
             stats["skipped_missing_text"],
             stats["invalid_json"],
+            dist_str,
         )
 
     def process_record(
@@ -483,6 +502,16 @@ class ContentItemClassificationProcessor:
         classified = self.classify_batch(pending)
         for record in classified:
             output_stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+            if self.class_field in record:
+                if record[self.class_field] == DEFAULT_AD_VALUE:
+                    stats["ad_count"] += 1
+                else:
+                    stats["non_ad_count"] += 1
+            if self.obituary_field in record:
+                if record[self.obituary_field].get("label") == "ob":
+                    stats["ob_count"] += 1
+                else:
+                    stats["non_ob_count"] += 1
 
         stats["classified_records"] += len(classified)
         pending.clear()
