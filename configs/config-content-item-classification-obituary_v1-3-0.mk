@@ -16,7 +16,7 @@ RUN_VERSION_content_item_classification ?= v1-3-0
 # Obituary floret model (exported to lib/cli_content_item_classification.py via env)
 export OBITUARY_MODEL_PATH ?=
 export OBITUARY_MODEL_ID ?= impresso-project/death-notices-floret
-export OBITUARY_MODEL_REVISION ?= main
+export OBITUARY_MODEL_REVISION ?= a7d5cb33cde7c363df652d290388e849356cc55b
 export OBITUARY_THRESHOLD ?= 0.5
 export OBITUARY_FIELD ?= obituary_classification
 export SKIP_AD_CLASSIFIER ?= 0
