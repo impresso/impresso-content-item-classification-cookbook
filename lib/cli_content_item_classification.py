@@ -147,6 +147,37 @@ def parse_arguments(args: Optional[List[str]] = None) -> argparse.Namespace:
         default=None,
         help="HuggingFace model revision/tag (e.g., v2.0). Overrides version in --model-id",
     )
+    parser.add_argument(
+        "--skip-ad-classifier",
+        action="store_true",
+        help="Skip running the ad classifier (useful when running obituary classification only)",
+    )
+    parser.add_argument(
+        "--obituary-model-path",
+        default=None,
+        help="Local path to floret obituary classifier .bin model",
+    )
+    parser.add_argument(
+        "--obituary-model-id",
+        default=None,
+        help="HuggingFace repo ID for floret obituary classifier (e.g., impresso-project/death-notices-floret)",
+    )
+    parser.add_argument(
+        "--obituary-model-revision",
+        default=None,
+        help="HuggingFace revision/SHA for floret obituary classifier",
+    )
+    parser.add_argument(
+        "--obituary-field",
+        default="obituary_classification",
+        help="Output field name for obituary classification (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--obituary-threshold",
+        type=float,
+        default=0.5,
+        help="Probability threshold for obituary classification (default: %(default)s)",
+    )
 
     options = parser.parse_args(args)
 
@@ -255,6 +286,12 @@ class ContentItemClassificationProcessor:
         log_file: Optional[str] = None,
         model_id: Optional[str] = None,
         model_revision: Optional[str] = None,
+        skip_ad_classifier: bool = False,
+        obituary_model_path: Optional[str] = None,
+        obituary_model_id: Optional[str] = None,
+        obituary_model_revision: Optional[str] = None,
+        obituary_field: str = "obituary_classification",
+        obituary_threshold: float = 0.5,
     ) -> None:
         """
         Initialize the content item classification processor.
@@ -302,6 +339,13 @@ class ContentItemClassificationProcessor:
             revision=parsed_revision,
         )
         self.pipeline: Optional[Any] = None
+        self.skip_ad_classifier = skip_ad_classifier
+        self.obituary_model_path = obituary_model_path
+        self.obituary_model_id = obituary_model_id
+        self.obituary_model_revision = obituary_model_revision
+        self.obituary_field = obituary_field
+        self.obituary_threshold = obituary_threshold
+        self.obituary_classifier: Optional[Any] = None
         self.next_progress_log = progress_every
 
         setup_logging(self.log_level, self.log_file, logger=log)
@@ -446,45 +490,66 @@ class ContentItemClassificationProcessor:
     def classify_batch(
         self,
         records: Sequence[Tuple[str, str, str]],
-    ) -> List[Dict[str, str]]:
+    ) -> List[Dict[str, Any]]:
         """Classify a batch of (id, tp, text) tuples."""
         texts = [text for _, _, text in records]
-        outputs = _pipeline_predict_batch(
-            pipeline=self.get_pipeline(),
-            texts=texts,
-            precision=self.classifier_config.precision,
-        )
 
-        if len(outputs) != len(records):
-            raise RuntimeError(
-                f"Classifier returned {len(outputs)} results for {len(records)} inputs"
+        ad_outputs: Optional[Sequence[Any]] = None
+        if not self.skip_ad_classifier:
+            ad_outputs = _pipeline_predict_batch(
+                pipeline=self.get_pipeline(),
+                texts=texts,
+                precision=self.classifier_config.precision,
             )
-
-        classified: List[Dict[str, str]] = []
-        for (record_id, record_type, _text), output in zip(records, outputs):
-            type_label = _extract_type_label_from_output(output)
-            if not type_label:
+            if len(ad_outputs) != len(records):
                 raise RuntimeError(
-                    "Classifier output is missing required 'type' field for "
-                    f"record id={record_id}"
+                    f"Classifier returned {len(ad_outputs)} results for {len(records)} inputs"
                 )
 
-            final_label = type_label.lower()
-            if final_label not in {DEFAULT_AD_VALUE, DEFAULT_NON_AD_VALUE}:
-                raise RuntimeError(
-                    "Unexpected classifier 'type' value "
-                    f"'{type_label}' for record id={record_id}"
-                )
+        ob_outputs: Optional[List[Dict[str, Any]]] = None
+        if self.obituary_model_path or self.obituary_model_id:
+            ob_outputs = self.get_obituary_classifier().predict_batch(texts)
 
-            classified.append(
-                {
-                    "id": record_id,
-                    "tp": record_type,
-                    self.class_field: final_label,
-                }
-            )
+        classified: List[Dict[str, Any]] = []
+        for idx, (record_id, record_type, _text) in enumerate(records):
+            row: Dict[str, Any] = {
+                "id": record_id,
+                "tp": record_type,
+            }
+            if ad_outputs is not None:
+                type_label = _extract_type_label_from_output(ad_outputs[idx])
+                if not type_label:
+                    raise RuntimeError(
+                        "Classifier output is missing required 'type' field for "
+                        f"record id={record_id}"
+                    )
+                final_label = type_label.lower()
+                if final_label not in {DEFAULT_AD_VALUE, DEFAULT_NON_AD_VALUE}:
+                    raise RuntimeError(
+                        "Unexpected classifier 'type' value "
+                        f"'{type_label}' for record id={record_id}"
+                    )
+                row[self.class_field] = final_label
+
+            if ob_outputs is not None:
+                row[self.obituary_field] = ob_outputs[idx]
+
+            classified.append(row)
 
         return classified
+
+    def get_obituary_classifier(self) -> Any:
+        """Build the floret obituary classifier lazily."""
+        if self.obituary_classifier is None:
+            from obituary_classifier import FloretObituaryClassifier
+
+            self.obituary_classifier = FloretObituaryClassifier(
+                model_path=self.obituary_model_path,
+                model_id=self.obituary_model_id,
+                revision=self.obituary_model_revision,
+                threshold=self.obituary_threshold,
+            )
+        return self.obituary_classifier
 
     def get_pipeline(self) -> Any:
         """Build the classifier lazily so passthrough-only inputs still work."""
@@ -552,6 +617,12 @@ def main(args: Optional[List[str]] = None) -> None:
         log_file=options.log_file,
         model_id=options.model_id,
         model_revision=options.model_revision,
+        skip_ad_classifier=options.skip_ad_classifier,
+        obituary_model_path=options.obituary_model_path,
+        obituary_model_id=options.obituary_model_id,
+        obituary_model_revision=options.obituary_model_revision,
+        obituary_field=options.obituary_field,
+        obituary_threshold=options.obituary_threshold,
     )
 
     log.info("%s", options)
