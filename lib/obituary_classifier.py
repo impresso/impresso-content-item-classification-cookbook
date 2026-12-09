@@ -81,10 +81,10 @@ class FloretObituaryClassifier:
 
         raise ValueError("Either model_path or model_id must be provided for FloretObituaryClassifier.")
 
-    def predict_one(self, text: str) -> Dict[str, Any]:
+    def predict_one(self, text: str) -> Optional[Dict[str, Any]]:
         norm = normalize_text(text)
         if not norm or len(norm) < self.min_chars:
-            return {"label": DEFAULT_NON_OB_VALUE, "score": 0.0}
+            return None
 
         # Use C++ binding directly to avoid floret/NumPy 2.0 np.array(..., copy=False) bug
         preds = self.model.f.predict(norm, 2, 0.0, "\n")
@@ -96,5 +96,5 @@ class FloretObituaryClassifier:
         label = DEFAULT_OB_VALUE if prob >= self.threshold else DEFAULT_NON_OB_VALUE
         return {"label": label, "score": round(prob, 4)}
 
-    def predict_batch(self, texts: Sequence[str]) -> List[Dict[str, Any]]:
+    def predict_batch(self, texts: Sequence[str]) -> List[Optional[Dict[str, Any]]]:
         return [self.predict_one(t) for t in texts]

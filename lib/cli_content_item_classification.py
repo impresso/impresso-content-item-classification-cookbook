@@ -372,6 +372,7 @@ class ContentItemClassificationProcessor:
             "non_ad_count": 0,
             "ob_count": 0,
             "non_ob_count": 0,
+            "ob_unclassified_count": 0,
         }
         pending: List[Tuple[str, str, str]] = []
 
@@ -427,9 +428,11 @@ class ContentItemClassificationProcessor:
                 f"ad={stats['ad_count']} ({ad_pct:.2f}%) non_ad={stats['non_ad_count']}"
             )
         if self.obituary_model_path or self.obituary_model_id:
-            ob_pct = (100.0 * stats["ob_count"] / n_cls) if n_cls else 0.0
+            n_ob_cls = stats["ob_count"] + stats["non_ob_count"]
+            ob_pct = (100.0 * stats["ob_count"] / n_ob_cls) if n_ob_cls else 0.0
             dist_parts.append(
-                f"ob={stats['ob_count']} ({ob_pct:.2f}%) non_ob={stats['non_ob_count']}"
+                f"ob={stats['ob_count']} ({ob_pct:.2f}%) non_ob={stats['non_ob_count']} "
+                f"ob_null={stats['ob_unclassified_count']}"
             )
         dist_str = (" " + " ".join(dist_parts)) if dist_parts else ""
 
@@ -516,7 +519,10 @@ class ContentItemClassificationProcessor:
                 else:
                     stats["non_ad_count"] += 1
             if self.obituary_field in record:
-                if record[self.obituary_field].get("label") == "ob":
+                ob_val = record[self.obituary_field]
+                if ob_val is None:
+                    stats["ob_unclassified_count"] += 1
+                elif ob_val.get("label") == "ob":
                     stats["ob_count"] += 1
                 else:
                     stats["non_ob_count"] += 1
@@ -544,7 +550,7 @@ class ContentItemClassificationProcessor:
                     f"Classifier returned {len(ad_outputs)} results for {len(records)} inputs"
                 )
 
-        ob_outputs: Optional[List[Dict[str, Any]]] = None
+        ob_outputs: Optional[List[Optional[Dict[str, Any]]]] = None
         if self.obituary_model_path or self.obituary_model_id:
             ob_outputs = self.get_obituary_classifier().predict_batch(texts)
 
