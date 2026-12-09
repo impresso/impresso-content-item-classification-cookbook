@@ -36,6 +36,7 @@ class FloretObituaryClassifier:
         revision: Optional[str] = None,
         filename: str = "model.bin",
         threshold: float = 0.5,
+        min_chars: int = 50,
     ) -> None:
         try:
             import floret  # type: ignore
@@ -48,6 +49,7 @@ class FloretObituaryClassifier:
         log.info("Loading floret obituary classifier from %s", resolved_path)
         self.model = floret.load_model(resolved_path)
         self.threshold = float(threshold)
+        self.min_chars = int(min_chars)
 
     @staticmethod
     def _resolve_model_path(
@@ -81,7 +83,7 @@ class FloretObituaryClassifier:
 
     def predict_one(self, text: str) -> Dict[str, Any]:
         norm = normalize_text(text)
-        if not norm:
+        if not norm or len(norm) < self.min_chars:
             return {"label": DEFAULT_NON_OB_VALUE, "score": 0.0}
 
         # Use C++ binding directly to avoid floret/NumPy 2.0 np.array(..., copy=False) bug

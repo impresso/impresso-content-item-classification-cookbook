@@ -174,6 +174,12 @@ def parse_arguments(args: Optional[List[str]] = None) -> argparse.Namespace:
         help="Output field name for obituary classification (default: %(default)s)",
     )
     parser.add_argument(
+        "--obituary-min-chars",
+        type=int,
+        default=int(os.environ.get("OBITUARY_MIN_CHARS", "50")),
+        help="Minimum normalized character length for obituary classification (env: OBITUARY_MIN_CHARS, default: %(default)s)",
+    )
+    parser.add_argument(
         "--obituary-threshold",
         type=float,
         default=float(os.environ.get("OBITUARY_THRESHOLD") or 0.5),
@@ -293,6 +299,7 @@ class ContentItemClassificationProcessor:
         obituary_model_revision: Optional[str] = None,
         obituary_field: str = "obituary_classification",
         obituary_threshold: float = 0.5,
+        obituary_min_chars: int = 50,
     ) -> None:
         """
         Initialize the content item classification processor.
@@ -346,6 +353,7 @@ class ContentItemClassificationProcessor:
         self.obituary_model_revision = obituary_model_revision
         self.obituary_field = obituary_field
         self.obituary_threshold = obituary_threshold
+        self.obituary_min_chars = obituary_min_chars
         self.obituary_classifier: Optional[Any] = None
         self.next_progress_log = progress_every
 
@@ -578,6 +586,7 @@ class ContentItemClassificationProcessor:
                 model_id=self.obituary_model_id,
                 revision=self.obituary_model_revision,
                 threshold=self.obituary_threshold,
+                min_chars=self.obituary_min_chars,
             )
         return self.obituary_classifier
 
@@ -653,6 +662,7 @@ def main(args: Optional[List[str]] = None) -> None:
         obituary_model_revision=options.obituary_model_revision,
         obituary_field=options.obituary_field,
         obituary_threshold=options.obituary_threshold,
+        obituary_min_chars=options.obituary_min_chars,
     )
 
     log.info("%s", options)
