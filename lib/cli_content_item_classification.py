@@ -180,6 +180,23 @@ def parse_arguments(args: Optional[List[str]] = None) -> argparse.Namespace:
         help="Minimum normalized character length for obituary classification (env: OBITUARY_MIN_CHARS, default: %(default)s)",
     )
     parser.add_argument(
+        "--obituary-min-alpha-chars",
+        type=int,
+        default=int(os.environ.get("OBITUARY_MIN_ALPHA_CHARS", "50")),
+        help="Minimum alphabetic characters for obituary classification (env: OBITUARY_MIN_ALPHA_CHARS, default: %(default)s)",
+    )
+    parser.add_argument(
+        "--obituary-min-alpha-ratio",
+        type=float,
+        default=float(os.environ.get("OBITUARY_MIN_ALPHA_RATIO", "0.65")),
+        help="Minimum alphabetic/non-whitespace ratio for obituary classification (env: OBITUARY_MIN_ALPHA_RATIO, default: %(default)s)",
+    )
+    parser.add_argument(
+        "--obituary-languages",
+        default=os.environ.get("OBITUARY_LANGUAGES", "de,fr,lb"),
+        help="Comma-separated allowed languages for obituary classification; empty disables filter (env: OBITUARY_LANGUAGES, default: %(default)s)",
+    )
+    parser.add_argument(
         "--obituary-threshold",
         type=float,
         default=float(os.environ.get("OBITUARY_THRESHOLD") or 0.5),
@@ -300,6 +317,9 @@ class ContentItemClassificationProcessor:
         obituary_field: str = "obituary_classification",
         obituary_threshold: float = 0.5,
         obituary_min_chars: int = 50,
+        obituary_min_alpha_chars: int = 50,
+        obituary_min_alpha_ratio: float = 0.65,
+        obituary_languages: Optional[str] = "de,fr,lb",
     ) -> None:
         """
         Initialize the content item classification processor.
@@ -354,6 +374,13 @@ class ContentItemClassificationProcessor:
         self.obituary_field = obituary_field
         self.obituary_threshold = obituary_threshold
         self.obituary_min_chars = obituary_min_chars
+        self.obituary_min_alpha_chars = obituary_min_alpha_chars
+        self.obituary_min_alpha_ratio = obituary_min_alpha_ratio
+        self.obituary_languages = (
+            [lg.strip().lower() for lg in obituary_languages.split(",") if lg.strip()]
+            if obituary_languages
+            else None
+        )
         self.obituary_classifier: Optional[Any] = None
         self.next_progress_log = progress_every
 
@@ -374,7 +401,7 @@ class ContentItemClassificationProcessor:
             "non_ob_count": 0,
             "ob_unclassified_count": 0,
         }
-        pending: List[Tuple[str, str, str]] = []
+        pending: List[Tuple[str, str, str, Optional[str]]] = []
 
         ensure_local_parent(self.output_file)
 
@@ -454,7 +481,7 @@ class ContentItemClassificationProcessor:
         self,
         record: Dict[str, Any],
         output_stream: TextIO,
-        pending: List[Tuple[str, str, str]],
+        pending: List[Tuple[str, str, str, Optional[str]]],
         stats: Dict[str, int],
     ) -> None:
         """Process a single parsed JSON record."""
@@ -485,7 +512,8 @@ class ContentItemClassificationProcessor:
             stats["skipped_missing_text"] += 1
             return
 
-        pending.append((record_id, record_type, text))
+        record_lang = as_str(record.get("lg")) or None
+        pending.append((record_id, record_type, text, record_lang))
         if len(pending) >= self.classifier_config.batch_size:
             self.flush_batch(output_stream, pending, stats)
 
@@ -503,7 +531,7 @@ class ContentItemClassificationProcessor:
     def flush_batch(
         self,
         output_stream: TextIO,
-        pending: List[Tuple[str, str, str]],
+        pending: List[Tuple[str, str, str, Optional[str]]],
         stats: Dict[str, int],
     ) -> None:
         """Classify and write the current batch, if any."""
@@ -533,10 +561,11 @@ class ContentItemClassificationProcessor:
 
     def classify_batch(
         self,
-        records: Sequence[Tuple[str, str, str]],
+        records: Sequence[Tuple[str, str, str, Optional[str]]],
     ) -> List[Dict[str, Any]]:
-        """Classify a batch of (id, tp, text) tuples."""
-        texts = [text for _, _, text in records]
+        """Classify a batch of (id, tp, text, lang) tuples."""
+        texts = [text for _, _, text, _ in records]
+        langs = [lang for _, _, _, lang in records]
 
         ad_outputs: Optional[Sequence[Any]] = None
         if not self.skip_ad_classifier:
@@ -552,10 +581,10 @@ class ContentItemClassificationProcessor:
 
         ob_outputs: Optional[List[Optional[Dict[str, Any]]]] = None
         if self.obituary_model_path or self.obituary_model_id:
-            ob_outputs = self.get_obituary_classifier().predict_batch(texts)
+            ob_outputs = self.get_obituary_classifier().predict_batch(texts, langs=langs)
 
         classified: List[Dict[str, Any]] = []
-        for idx, (record_id, record_type, _text) in enumerate(records):
+        for idx, (record_id, record_type, _text, _lang) in enumerate(records):
             row: Dict[str, Any] = {
                 "id": record_id,
                 "tp": record_type,
@@ -593,6 +622,9 @@ class ContentItemClassificationProcessor:
                 revision=self.obituary_model_revision,
                 threshold=self.obituary_threshold,
                 min_chars=self.obituary_min_chars,
+                min_alpha_chars=self.obituary_min_alpha_chars,
+                min_alpha_ratio=self.obituary_min_alpha_ratio,
+                allowed_languages=self.obituary_languages,
             )
         return self.obituary_classifier
 
@@ -669,6 +701,9 @@ def main(args: Optional[List[str]] = None) -> None:
         obituary_field=options.obituary_field,
         obituary_threshold=options.obituary_threshold,
         obituary_min_chars=options.obituary_min_chars,
+        obituary_min_alpha_chars=options.obituary_min_alpha_chars,
+        obituary_min_alpha_ratio=options.obituary_min_alpha_ratio,
+        obituary_languages=options.obituary_languages,
     )
 
     log.info("%s", options)

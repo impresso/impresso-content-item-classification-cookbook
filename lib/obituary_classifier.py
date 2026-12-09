@@ -37,6 +37,9 @@ class FloretObituaryClassifier:
         filename: str = "model.bin",
         threshold: float = 0.5,
         min_chars: int = 50,
+        min_alpha_chars: int = 50,
+        min_alpha_ratio: float = 0.65,
+        allowed_languages: Optional[Sequence[str]] = ("de", "fr", "lb"),
     ) -> None:
         try:
             import floret  # type: ignore
@@ -50,6 +53,13 @@ class FloretObituaryClassifier:
         self.model = floret.load_model(resolved_path)
         self.threshold = float(threshold)
         self.min_chars = int(min_chars)
+        self.min_alpha_chars = int(min_alpha_chars)
+        self.min_alpha_ratio = float(min_alpha_ratio)
+        self.allowed_languages = (
+            {lg.strip().lower() for lg in allowed_languages if lg and lg.strip()}
+            if allowed_languages
+            else None
+        )
 
     @staticmethod
     def _resolve_model_path(
@@ -81,9 +91,18 @@ class FloretObituaryClassifier:
 
         raise ValueError("Either model_path or model_id must be provided for FloretObituaryClassifier.")
 
-    def predict_one(self, text: str) -> Optional[Dict[str, Any]]:
+    def predict_one(self, text: str, lang: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        if self.allowed_languages is not None:
+            if not lang or lang.strip().lower() not in self.allowed_languages:
+                return None
+
         norm = normalize_text(text)
         if not norm or len(norm) < self.min_chars:
+            return None
+
+        non_ws = sum(1 for c in norm if not c.isspace())
+        alpha = sum(1 for c in norm if c.isalpha())
+        if alpha < self.min_alpha_chars or non_ws == 0 or (alpha / non_ws) < self.min_alpha_ratio:
             return None
 
         # Use C++ binding directly to avoid floret/NumPy 2.0 np.array(..., copy=False) bug
@@ -96,5 +115,11 @@ class FloretObituaryClassifier:
         label = DEFAULT_OB_VALUE if prob >= self.threshold else DEFAULT_NON_OB_VALUE
         return {"label": label, "score": round(prob, 4)}
 
-    def predict_batch(self, texts: Sequence[str]) -> List[Optional[Dict[str, Any]]]:
-        return [self.predict_one(t) for t in texts]
+    def predict_batch(
+        self,
+        texts: Sequence[str],
+        langs: Optional[Sequence[Optional[str]]] = None,
+    ) -> List[Optional[Dict[str, Any]]]:
+        if langs is None:
+            return [self.predict_one(t) for t in texts]
+        return [self.predict_one(t, lg) for t, lg in zip(texts, langs)]
