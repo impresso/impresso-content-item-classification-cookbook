@@ -1,0 +1,26 @@
+[project]
+name = "impresso-content-item-classification-cookbook"
+version = "0.1.0"
+description = "Impresso content item classification cookbook (ads, obituaries)"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "impresso-cookbook",                          # core Impresso library (git submodule)
+    "python-dotenv",                              # load environment variables from .env files
+    "requests",                                   # HTTP requests
+    "smart-open[s3,http]==6.4",                   # unified file I/O for local and cloud storage
+    "boto3",                                      # AWS SDK (version pinned by impresso-cookbook)
+    "impresso-pipelines[adclassifier]==0.6.0.5",  # ad classifier pipeline
+    "floret",                                     # subword text classifier (obituaries)
+    "check-jsonschema",                           # JSON schema validation
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel",  # Jupyter kernel
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+impresso-cookbook = { path = "cookbook/lib", editable = true }
