@@ -27,4 +27,3 @@ config.local.mk
 *.whl
 .aws/*
 .DS_Store
-Pipfile.lock

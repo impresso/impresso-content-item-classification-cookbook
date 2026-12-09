@@ -17,8 +17,9 @@ logic for this repository lives in the root `Makefile`, config, and
 │   └── cli_content_item_classification.py
 ├── cookbook/                # shared Impresso make cookbook submodule
 ├── dotenv.sample
-├── Pipfile
-└── requirements.txt
+├── pyproject.toml           # dependencies (source of truth)
+├── uv.lock                  # locked versions
+└── requirements.txt         # exported from uv.lock for pip-only setups
 ```
 
 ## What It Produces
@@ -43,24 +44,27 @@ The current default run ID is derived from:
 GNU Make 4 or newer is required. On macOS, that usually means using Homebrew
 `make` instead of the system `make`.
 
-`uv` is the recommended environment manager (faster and more reliable than `pipenv`,
-with `requirements.txt` as the single source of truth):
+Dependencies are declared in `pyproject.toml` and locked in `uv.lock`
+(Python 3.11). Install [uv](https://docs.astral.sh/uv/) and run:
 
 ```bash
 git clone --recursive <repo-url>
 cd impresso-content-item-classification-cookbook
 cp dotenv.sample .env
-make setup-venv-uv      # creates .venv (Python 3.11) and installs requirements.txt
+uv sync                 # creates .venv (Python 3.11) from uv.lock, incl. dev tools
 source .venv/bin/activate
 ```
 
-To make `.venv` match `requirements.txt` exactly (removing extra packages):
+Use `uv sync --no-dev` on servers. To add or update a dependency, use
+`uv add <package>` or `uv lock --upgrade-package <package>`, then refresh the
+exported `requirements.txt`:
 
 ```bash
-make sync-venv-uv
+uv export --no-hashes --no-dev --no-emit-project -o requirements.txt
 ```
 
-*(Legacy `pipenv install` is still supported but deprecated in favor of `uv` + `requirements.txt`.)*
+`requirements.txt` is kept for the cookbook's `make setup-venv-uv` /
+`make sync-venv-uv` targets and for pip-only setups.
 
 ## Usage
 

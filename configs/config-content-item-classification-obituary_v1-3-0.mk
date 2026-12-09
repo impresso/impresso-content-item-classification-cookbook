@@ -4,7 +4,7 @@
 # Usage (server deployment):
 #   git clone --recursive -b feature/obituary-classification <repo-url>
 #   cp dotenv.sample .env   # add S3 credentials
-#   pipenv install          # or: pip install -r requirements.txt
+#   uv sync --no-dev        # or: pip install -r requirements.txt
 #   make CFG=configs/config-content-item-classification-obituary_v1-3-0.mk NEWSPAPER=LeTemps/JDG newspaper
 #   make CFG=configs/config-content-item-classification-obituary_v1-3-0.mk COLLECTION_JOBS=8 collection
 
